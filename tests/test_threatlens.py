@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 from apps.api.app.services.log_parser import parse_log_files
-from apps.api.app.services.report_generator import build_triage_report, ip_risk_table
+from apps.api.app.services.report_generator import build_markdown_report, build_triage_report, ip_risk_table, md_escape
 from apps.api.app.services.threat_detector import detect_threats
 
 
@@ -85,6 +85,37 @@ class ThreatLensTests(unittest.TestCase):
             self.assertIn("ThreatLens AI Incident Report", report)
             self.assertIn("Priority Queue", report)
             self.assertIn("ThreatLens AI Triage Report", triage)
+
+    def test_md_escape_neutralises_log_text(self) -> None:
+        self.assertEqual(
+            md_escape("a|b`c<d>e&f[g]h\\i\nj"),
+            "a\\|b\\`c&lt;d&gt;e&amp;f\\[g\\]h\\\\i j",
+        )
+
+    def test_report_escapes_hostile_log_fields(self) -> None:
+        line = (
+            '203.0.113.9 - - [17/May/2026:10:00:00 +0000] "GET /admin HTTP/1.1" 404 0 '
+            '"-" "nikto` | <img src=x onerror=alert(1)>"'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "nginx-access.log"
+            log.write_text(line + "\n", encoding="utf-8")
+            events = parse_log_files([log])
+        findings = detect_threats(events)
+        report = build_markdown_report(events, findings, "summary")
+
+        self.assertNotIn("<img", report)
+        self.assertIn("&lt;img src=x onerror=alert(1)&gt;", report)
+        self.assertIn("nikto\\` \\| ", report)
+
+    def test_secret_preview_is_redacted(self) -> None:
+        findings = detect_threats(parse_log_files(SAMPLES))
+        previews = [f["evidence"]["raw_preview"] for f in findings if f["kind"] == "secret.exposure"]
+
+        self.assertTrue(previews)
+        for preview in previews:
+            self.assertNotIn("demo credential placeholder", preview)
+            self.assertIn("[REDACTED]", preview)
 
 
 if __name__ == "__main__":

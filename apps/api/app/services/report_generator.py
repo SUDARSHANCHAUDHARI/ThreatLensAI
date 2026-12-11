@@ -54,8 +54,17 @@ def ip_risk_table(events: list[dict], findings: list[dict]) -> list[dict]:
     return sorted(rows, key=lambda row: (-SEVERITY_ORDER.get(row["max_severity"], 0), -row["finding_count"], row["ip"]))
 
 
+_MD_ESCAPES = {"&": "&amp;", "<": "&lt;", ">": "&gt;", "\\": "\\\\", "`": "\\`", "|": "\\|", "[": "\\[", "]": "\\]"}
+
+
+def md_escape(value: object) -> str:
+    """Escape log-derived text so it cannot break Markdown/HTML structure."""
+    text = " ".join(str(value).splitlines())
+    return "".join(_MD_ESCAPES.get(char, char) for char in text)
+
+
 def _format_evidence(evidence: dict) -> str:
-    return ", ".join(f"{key}={value}" for key, value in evidence.items()) or "no evidence"
+    return md_escape(", ".join(f"{key}={value}" for key, value in evidence.items()) or "no evidence")
 
 
 def build_markdown_report(events: list[dict], findings: list[dict], summary: str) -> str:
@@ -70,7 +79,7 @@ def build_markdown_report(events: list[dict], findings: list[dict], summary: str
         "",
         "## Executive Summary",
         "",
-        summary,
+        md_escape(summary),
         "",
         "## Log Intake",
         "",
@@ -96,7 +105,7 @@ def build_markdown_report(events: list[dict], findings: list[dict], summary: str
         lines.extend(["| IP | Max Severity | Findings | Event Types |", "| --- | --- | ---: | --- |"])
         for row in rows:
             lines.append(
-                f"| {row['ip']} | {row['max_severity']} | {row['finding_count']} | {', '.join(row['event_types'])} |"
+                f"| {md_escape(row['ip'])} | {row['max_severity']} | {row['finding_count']} | {md_escape(', '.join(row['event_types']))} |"
             )
 
     lines.extend(["", "## Findings", ""])
@@ -110,7 +119,7 @@ def build_markdown_report(events: list[dict], findings: list[dict], summary: str
                 "",
                 f"- Severity: `{finding.get('severity', 'unknown')}`",
                 f"- Type: `{kind}`",
-                f"- Evidence: `{_format_evidence(finding.get('evidence', {}))}`",
+                f"- Evidence: {_format_evidence(finding.get('evidence', {}))}",
                 f"- Recommended next step: {NEXT_STEPS.get(kind, 'Review this finding with the original log context.')}",
                 "",
             ]
@@ -131,7 +140,7 @@ def build_triage_report(events: list[dict], findings: list[dict]) -> str:
         "",
     ]
     for row in rows[:5]:
-        lines.append(f"- `{row['ip']}`: {row['max_severity']}, {row['finding_count']} finding(s), {', '.join(row['event_types'])}")
+        lines.append(f"- {md_escape(row['ip'])}: {row['max_severity']}, {row['finding_count']} finding(s), {md_escape(', '.join(row['event_types']))}")
     lines.extend(["", "## Analyst Notes", ""])
     if findings:
         lines.extend(
