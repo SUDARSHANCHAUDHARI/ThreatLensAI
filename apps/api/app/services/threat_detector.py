@@ -24,6 +24,13 @@ SUSPICIOUS_PATH_MARKERS = (
 SUSPICIOUS_USER_AGENTS = ("sqlmap", "nikto", "masscan", "nmap")
 
 
+def _redact(text: str) -> str:
+    """Mask secret matches so findings and reports do not re-leak them."""
+    for pattern in SECRET_PATTERNS:
+        text = pattern.sub("[REDACTED]", text)
+    return text
+
+
 def _finding(kind: str, severity: str, summary: str, evidence: dict) -> dict:
     return {
         "kind": kind,
@@ -106,7 +113,7 @@ def detect_secret_exposure(events: list[dict]) -> list[dict]:
                         {
                             "source": event.get("source"),
                             "event_type": event.get("event_type"),
-                            "raw_preview": raw[:120],
+                            "raw_preview": _redact(raw)[:120],
                         },
                     )
                 )
