@@ -55,7 +55,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
-    args = build_parser().parse_args()
+    parser = build_parser()
+    args = parser.parse_args()
+    for path in args.logs:
+        if path.is_dir() or not path.exists():
+            parser.error(f"input file not found: {path}")
     args.func(args)
 
 
