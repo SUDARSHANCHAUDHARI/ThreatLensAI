@@ -67,20 +67,19 @@ python3 main.py --help
 
 ## Usage
 
-Analyze the included sample log bundle:
+Analyze the included sample logs:
 
 ```bash
-python3 main.py analyze --fixture data/samples/log-bundle.json --out-dir data/reports
+python3 main.py analyze data/samples/auth.log data/samples/nginx-access.log data/samples/docker.log
 ```
 
 Generated outputs in `data/reports/`:
 
 - `events.json` — parsed log events
 - `findings.json` — flagged suspicious activity and secrets
-- `incident.json` — correlated incident summary
-- `summary.json` — counts and severity breakdown
-- `report.md` — Markdown incident report
-- `triage.md` — analyst triage checklist
+- `ip-risk.json` — per-IP risk table
+- `incident-report.md` — Markdown incident report
+- `triage-report.md` — analyst triage checklist
 
 ## Project Structure
 
